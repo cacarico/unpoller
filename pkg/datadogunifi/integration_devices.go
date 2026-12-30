@@ -30,6 +30,15 @@ func (u *DatadogUnifi) batchIntegrationDevStats(r report, ids *unifi.Integration
 	_ = r.reportGauge(metricName("load_average_5min"), ids.LoadAverage5Min.Val, tagSlice)
 	_ = r.reportGauge(metricName("load_average_15min"), ids.LoadAverage15Min.Val, tagSlice)
 
+	if ids.State != "" {
+		up := 0.0
+		if ids.State == unifi.IntegrationDeviceStateOnline {
+			up = 1
+		}
+
+		_ = r.reportGauge(metricName("up"), up, tagSlice)
+	}
+
 	radioMetric := metricNamespace("integration_device_radio")
 
 	for i := range ids.Radios {

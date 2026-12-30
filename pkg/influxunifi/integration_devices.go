@@ -31,6 +31,11 @@ func (u *InfluxUnifi) batchIntegrationDeviceStats(r report, ds *unifi.Integratio
 		"uptime_sec":             ds.UptimeSec.Val,
 	}
 
+	if ds.State != "" {
+		fields["state"] = ds.State
+		fields["up"] = ds.State == unifi.IntegrationDeviceStateOnline
+	}
+
 	r.send(&metric{Table: "integration_device_stats", Tags: tags, Fields: fields})
 
 	for _, radio := range ds.Radios {

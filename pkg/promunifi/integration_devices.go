@@ -14,6 +14,8 @@ type integrationDevice struct {
 	LoadAverage5Min      *prometheus.Desc
 	LoadAverage15Min     *prometheus.Desc
 	UptimeSec            *prometheus.Desc
+	Up                   *prometheus.Desc
+	State                *prometheus.Desc
 	RadioTxRetriesPct    *prometheus.Desc
 	UplinkRxRateBps      *prometheus.Desc
 	UplinkTxRateBps      *prometheus.Desc
@@ -23,6 +25,7 @@ func descIntegrationDevice(ns string) *integrationDevice {
 	labels := []string{"device_id", "name", "model", "mac", "site_name", "source"}
 	radioLabels := append([]string{"frequency_ghz"}, labels...)
 	uplinkLabels := append([]string{"uplink_index"}, labels...)
+	stateLabels := append([]string{"state"}, labels...)
 
 	return &integrationDevice{
 		CPUUtilizationPct:    prometheus.NewDesc(ns+"integration_device_cpu_utilization_pct", "Device CPU utilization percentage (Integration/v1)", labels, nil),
@@ -31,6 +34,8 @@ func descIntegrationDevice(ns string) *integrationDevice {
 		LoadAverage5Min:      prometheus.NewDesc(ns+"integration_device_load_average_5min", "Device 5-minute load average (Integration/v1)", labels, nil),
 		LoadAverage15Min:     prometheus.NewDesc(ns+"integration_device_load_average_15min", "Device 15-minute load average (Integration/v1)", labels, nil),
 		UptimeSec:            prometheus.NewDesc(ns+"integration_device_uptime_seconds", "Device uptime in seconds (Integration/v1)", labels, nil),
+		Up:                   prometheus.NewDesc(ns+"integration_device_up", "Whether the controller reports the device as online (Integration/v1)", labels, nil),
+		State:                prometheus.NewDesc(ns+"integration_device_state", "Device state as the controller reports it, always 1 (Integration/v1)", stateLabels, nil),
 		RadioTxRetriesPct:    prometheus.NewDesc(ns+"integration_device_radio_tx_retries_pct", "Per-radio TX retry percentage (Integration/v1)", radioLabels, nil),
 		UplinkRxRateBps:      prometheus.NewDesc(ns+"integration_device_uplink_rx_rate_bps", "Per-uplink receive rate in bps (Integration/v1)", uplinkLabels, nil),
 		UplinkTxRateBps:      prometheus.NewDesc(ns+"integration_device_uplink_tx_rate_bps", "Per-uplink transmit rate in bps (Integration/v1)", uplinkLabels, nil),
@@ -52,6 +57,19 @@ func (u *promUnifi) exportIntegrationDeviceStats(r report, ds *unifi.Integration
 		{u.IntegrationDevice.LoadAverage15Min, gauge, ds.LoadAverage15Min, labels},
 		{u.IntegrationDevice.UptimeSec, gauge, ds.UptimeSec, labels},
 	})
+
+	// The device list carries the state. Without it there is nothing to report.
+	if ds.State != "" {
+		up := 0.0
+		if ds.State == unifi.IntegrationDeviceStateOnline {
+			up = 1
+		}
+
+		r.send([]*metric{
+			{u.IntegrationDevice.Up, gauge, up, labels},
+			{u.IntegrationDevice.State, gauge, 1.0, append([]string{ds.State}, labels...)},
+		})
+	}
 
 	for _, radio := range ds.Radios {
 		radioLabels := append([]string{radio.FrequencyGHz.Txt}, labels...)
